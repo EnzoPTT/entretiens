@@ -3,7 +3,7 @@ import {
   Users, Calendar, CheckCircle, AlertCircle, 
   Search, Filter, Plus, FileText, 
   Trash2, Edit, X, Save,
-  ArrowLeft, Target, Briefcase, MapPin, UserCheck, Printer
+  ArrowLeft, Target, Briefcase, MapPin, UserCheck, Printer, UserPlus
 } from 'lucide-react';
 
 // --- CONFIGURATION & DONNÉES INITIALES ---
@@ -121,6 +121,8 @@ const generateMockInterviews = (collabs) => {
     dateRealisee: '',
     statut: 'À planifier',
     compteRenduContent: '',
+    compteRenduResponsable: '',
+    evaluateurs: [], // Nouvelle structure pour les évaluateurs
     objectifs: [],
     notesConfidentielles: '',
     lastUpdated: Date.now()
@@ -514,13 +516,20 @@ const InterviewDetail = ({ interview, onBack, onUpdate, onDelete }) => {
   };
 
   const handleDownloadPDF = () => {
+      // Pour les besoins de la démo, on utilise un placeholder vert si le logo n'est pas fourni en base64.
+      // Dans une vraie app, l'utilisateur uploaderait l'image ou on utiliserait une URL publique.
+      const logoHtml = `<div style="text-align:center; margin-bottom:20px;">
+        <img src="https://via.placeholder.com/150x60/3D8C70/FFFFFF?text=RAINETTE" alt="Logo Rainette" style="max-height:60px;" />
+        <!-- NOTE: Remplacez le 'src' ci-dessus par le code Base64 de votre logo ou un lien direct pour qu'il apparaisse -->
+      </div>`;
+
       const content = `
         <html>
         <head>
             <title>Compte-rendu - ${interview.collaborateur.nom} ${interview.collaborateur.prenom}</title>
             <style>
                 body { font-family: sans-serif; padding: 40px; color: #252322; }
-                h1 { color: #3D8C70; border-bottom: 2px solid #3D8C70; padding-bottom: 10px; }
+                h1 { color: #3D8C70; border-bottom: 2px solid #3D8C70; padding-bottom: 10px; margin-top: 0; }
                 h2 { color: #3D8C70; margin-top: 30px; font-size: 18px; border-bottom: 1px solid #ccc; padding-bottom: 5px; }
                 .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
                 .label { font-weight: bold; font-size: 12px; color: #666; text-transform: uppercase; }
@@ -529,9 +538,11 @@ const InterviewDetail = ({ interview, onBack, onUpdate, onDelete }) => {
                 table { width: 100%; border-collapse: collapse; margin-top: 15px; }
                 th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
                 th { background-color: #f2f2f2; color: #3D8C70; }
+                .header-logo { text-align: center; margin-bottom: 20px; }
             </style>
         </head>
         <body>
+            ${logoHtml}
             <h1>Compte-rendu d'entretien</h1>
             
             <div class="info-grid">
@@ -550,6 +561,10 @@ const InterviewDetail = ({ interview, onBack, onUpdate, onDelete }) => {
                 <div>
                     <div class="label">Type</div>
                     <div class="value">${interview.typeEntretien}</div>
+                </div>
+                <div>
+                    <div class="label">Évaluateur(s)</div>
+                    <div class="value">${interview.evaluateurs && interview.evaluateurs.length > 0 ? interview.evaluateurs.join(', ') : '-'}</div>
                 </div>
             </div>
 
@@ -575,6 +590,9 @@ const InterviewDetail = ({ interview, onBack, onUpdate, onDelete }) => {
                     `).join('') : '<tr><td colspan="3">Aucun objectif défini</td></tr>'}
                 </tbody>
             </table>
+
+            <h2>Compte-rendu Responsable</h2>
+            <div class="box">${interview.compteRenduResponsable || 'Aucune note du responsable.'}</div>
             
             <script>window.print();</script>
         </body>
@@ -639,6 +657,14 @@ const InterviewDetail = ({ interview, onBack, onUpdate, onDelete }) => {
                         <span className="text-gray-500">Réalisé le</span>
                         <span className="font-medium">{formatDate(interview.dateRealisee)}</span>
                     </div>
+                    <div className="flex justify-between py-1">
+                        <span className="text-gray-500">Évaluateurs</span>
+                        <span className="font-medium text-right">
+                            {interview.evaluateurs && interview.evaluateurs.length > 0 
+                                ? interview.evaluateurs.join(', ') 
+                                : '-'}
+                        </span>
+                    </div>
                 </div>
             </Card>
 
@@ -648,12 +674,12 @@ const InterviewDetail = ({ interview, onBack, onUpdate, onDelete }) => {
         </div>
 
         <div className="lg:col-span-2 space-y-6">
-            <div className="flex border-b border-gray-200">
-                {['Compte-rendu', 'Objectifs', 'Notes confidentielles'].map((tab) => (
+            <div className="flex border-b border-gray-200 overflow-x-auto">
+                {['Compte-rendu', 'Objectifs', 'Compte-rendu responsable', 'Notes confidentielles'].map((tab) => (
                     <button
                         key={tab}
                         onClick={() => setActiveTab(tab)}
-                        className={`px-6 py-3 text-sm font-medium transition-colors border-b-2 ${
+                        className={`px-4 py-3 text-sm font-medium transition-colors border-b-2 whitespace-nowrap ${
                             activeTab === tab 
                             ? 'border-[#3D8C70] text-[#3D8C70]' 
                             : 'border-transparent text-gray-500 hover:text-gray-700'
@@ -673,6 +699,18 @@ const InterviewDetail = ({ interview, onBack, onUpdate, onDelete }) => {
                             value={interview.compteRenduContent || ''}
                             onChange={(e) => onUpdate({...interview, compteRenduContent: e.target.value, lastUpdated: Date.now()})}
                             placeholder="Saisissez ici le résumé de l'entretien..."
+                        />
+                    </div>
+                )}
+
+                {activeTab === 'Compte-rendu responsable' && (
+                    <div className="space-y-4 animate-fadeIn h-full flex flex-col">
+                        <label className="block text-sm font-bold text-gray-700">Compte-rendu du responsable</label>
+                        <textarea 
+                            className="w-full flex-1 border border-gray-300 rounded-lg p-4 text-sm focus:ring-[#3D8C70] focus:border-[#3D8C70] min-h-[300px]"
+                            value={interview.compteRenduResponsable || ''}
+                            onChange={(e) => onUpdate({...interview, compteRenduResponsable: e.target.value, lastUpdated: Date.now()})}
+                            placeholder="Appréciation globale, décisions, etc..."
                         />
                     </div>
                 )}
@@ -1131,13 +1169,18 @@ const InterviewForm = ({ isOpen, onClose, onSubmit, initialData, agencies, colla
     periode: new Date().getFullYear().toString(),
     datePrevue: '',
     statut: 'À planifier',
+    evaluateurs: [''], // Liste par défaut avec 1 champ vide
     objectifs: [],
     actionsSuivi: []
   });
 
   useEffect(() => {
     if (initialData) {
-      setFormData(JSON.parse(JSON.stringify(initialData)));
+      const data = JSON.parse(JSON.stringify(initialData));
+      // Assurer que evaluateurs est un tableau
+      if (!data.evaluateurs) data.evaluateurs = [''];
+      if (data.evaluateurs.length === 0) data.evaluateurs = [''];
+      setFormData(data);
     } else {
         setFormData({
             collaborateur: { nom: '', prenom: '', agence: agencies[0], poste: '' },
@@ -1145,6 +1188,7 @@ const InterviewForm = ({ isOpen, onClose, onSubmit, initialData, agencies, colla
             periode: new Date().getFullYear().toString(),
             datePrevue: '',
             statut: 'À planifier',
+            evaluateurs: [''],
             objectifs: [],
             actionsSuivi: []
         });
@@ -1162,6 +1206,21 @@ const InterviewForm = ({ isOpen, onClose, onSubmit, initialData, agencies, colla
     }
   };
 
+  const handleEvaluatorChange = (index, value) => {
+      const newEvaluators = [...formData.evaluateurs];
+      newEvaluators[index] = value;
+      setFormData(prev => ({ ...prev, evaluateurs: newEvaluators }));
+  };
+
+  const addEvaluator = () => {
+      setFormData(prev => ({ ...prev, evaluateurs: [...prev.evaluateurs, ''] }));
+  };
+
+  const removeEvaluator = (index) => {
+      const newEvaluators = formData.evaluateurs.filter((_, i) => i !== index);
+      setFormData(prev => ({ ...prev, evaluateurs: newEvaluators.length ? newEvaluators : [''] }));
+  };
+
   const handleCollabSelect = (e) => {
       const selectedId = e.target.value;
       if (!selectedId) return;
@@ -1176,7 +1235,12 @@ const InterviewForm = ({ isOpen, onClose, onSubmit, initialData, agencies, colla
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSubmit(formData);
+    // Nettoyer les évaluateurs vides avant envoi
+    const cleanData = {
+        ...formData,
+        evaluateurs: formData.evaluateurs.filter(e => e.trim() !== '')
+    };
+    onSubmit(cleanData);
   };
 
   if (!isOpen) return null;
@@ -1224,6 +1288,34 @@ const InterviewForm = ({ isOpen, onClose, onSubmit, initialData, agencies, colla
             <div className="grid grid-cols-2 gap-4">
               <Input label="Date Prévue" type="date" value={formData.datePrevue} onChange={e => handleChange('datePrevue', e.target.value)} />
               <Select label="Statut" value={formData.statut} onChange={e => handleChange('statut', e.target.value)} options={STATUS_OPTIONS} />
+            </div>
+            
+            {/* Section Évaluateurs Dynamique */}
+            <div>
+                <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide flex justify-between items-center mb-1">
+                    Évaluateur(s)
+                    <button type="button" onClick={addEvaluator} className="text-[#3D8C70] hover:text-[#2e6b55] flex items-center gap-1 text-xs lowercase font-normal bg-green-50 px-2 py-0.5 rounded-full">
+                        <Plus size={12}/> ajouter
+                    </button>
+                </label>
+                <div className="space-y-2">
+                    {formData.evaluateurs.map((evaluator, index) => (
+                        <div key={index} className="flex gap-2">
+                            <input 
+                                type="text" 
+                                value={evaluator} 
+                                onChange={(e) => handleEvaluatorChange(index, e.target.value)}
+                                placeholder={`Nom de l'évaluateur ${index + 1}`}
+                                className="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#3D8C70] focus:border-transparent transition-all w-full"
+                            />
+                            {formData.evaluateurs.length > 1 && (
+                                <button type="button" onClick={() => removeEvaluator(index)} className="text-gray-400 hover:text-red-500 px-1">
+                                    <Trash2 size={16} />
+                                </button>
+                            )}
+                        </div>
+                    ))}
+                </div>
             </div>
           </div>
 
